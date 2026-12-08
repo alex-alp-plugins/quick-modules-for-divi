@@ -36,7 +36,6 @@ jobs:
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < .wporg-deploy/deploy-version.txt)"
           test -n "$VERSION"
-          test "$VERSION" = "1.0.12"
           if git show-ref --verify --quiet "refs/tags/v$VERSION"; then
             TAG_COMMIT="$(git rev-list -n 1 "refs/tags/v$VERSION")"
             test "$TAG_COMMIT" = "$GITHUB_SHA" || { echo "::error::Tag v$VERSION points to a different commit"; exit 1; }
