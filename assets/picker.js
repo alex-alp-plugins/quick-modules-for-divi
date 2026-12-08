@@ -820,8 +820,10 @@
         delete root.dataset.alpDqmTranslateX;
         delete root.dataset.alpDqmTranslateY;
         root.style.removeProperty('--alp-dqm-compact-width');
-        root.style.removeProperty('width');
-        root.style.removeProperty('max-width');
+        root.style.removeProperty('--alp-dqm-modal-width');
+        root.classList.remove('alp-dqm-width-override');
+        // Divi owns inline width and max-width on its native modal. Do not
+        // remove these values when cleaning up Quick Modules' own UI.
         root.style.removeProperty('translate');
       }
     }
@@ -1649,32 +1651,43 @@
         if (window.top && window.top !== window) views.push(window.top);
       } catch (e) {}
 
+      // Divi 5.19.1 owns the modal-library store in window.divi.data.
+      // Keep WordPress' data registry as a fallback for older integrations.
+      // Prefer an actual tab value to avoid treating native Library/Row tabs
+      // as Quick Modules when another registry contains only stale dimensions.
+      let fallbackDimension = null;
       for (const view of views) {
-        try {
-          const data = view && view.wp && view.wp.data;
-          if (!data || typeof data.select !== 'function') continue;
+        const registries = [
+          view && view.divi && view.divi.data,
+          view && view.wp && view.wp.data,
+        ];
 
-          const store = data.select('divi/modal-library');
-          if (!store || typeof store.getModalProperty !== 'function') continue;
+        for (const data of registries) {
+          try {
+            if (!data || typeof data.select !== 'function') continue;
 
-          const tab = store.getModalProperty({
-            modalName: 'divi/add-module',
-            property: 'tab',
-          });
+            const store = data.select('divi/modal-library');
+            if (!store || typeof store.getModalProperty !== 'function') continue;
 
-          const dimension = store.getModalProperty({
-            modalName: 'divi/add-module',
-            property: 'dimension',
-          });
+            const tab = store.getModalProperty({
+              modalName: 'divi/add-module',
+              property: 'tab',
+            });
+            const dimension = store.getModalProperty({
+              modalName: 'divi/add-module',
+              property: 'dimension',
+            });
+            const validDimension = dimension && typeof dimension === 'object' ? dimension : null;
 
-          return {
-            tab: typeof tab === 'string' ? tab : '',
-            dimension: dimension && typeof dimension === 'object' ? dimension : null,
-          };
-        } catch (e) {}
+            if (typeof tab === 'string' && tab) {
+              return { tab, dimension: validDimension };
+            }
+            if (!fallbackDimension && validDimension) fallbackDimension = validDimension;
+          } catch (e) {}
+        }
       }
 
-      return { tab: '', dimension: null };
+      return { tab: '', dimension: fallbackDimension };
     }
 
     function isQuickModulesPickerTab(modal) {
@@ -1961,6 +1974,36 @@
       return ui;
     }
 
+    // Favorites/Recent can add or remove a complete grid row above Divi's
+    // native module results. The stars live in a body-level overlay, so they
+    // must be realigned AFTER our grid has changed the native cards' positions.
+    // ALP mutations are intentionally ignored by the global observer, and
+    // relying on its next callback can leave stars over the search field.
+    function syncOverlayStarPositions(modal) {
+      if (!(modal instanceof HTMLElement)) return;
+      const layer = document.querySelector('body > .alp-dqm-star-overlay-layer');
+      if (!(layer instanceof HTMLElement) || layer._alpDqmModal !== modal) return;
+
+      // Read ALL tile coordinates before writing overlay styles. During rapid
+      // wheel/touch scrolling, interleaving layout reads and DOM writes can
+      // trigger repeated reflows and make the stars visibly lag behind tiles.
+      const visible = getPickerVisibleRect(modal);
+      const updates = [];
+      const detached = [];
+      layer.querySelectorAll(':scope > .alp-dqm-star[data-alp-dqm-overlay="1"]').forEach((star) => {
+        const card = star._alpDqmTargetCard;
+        if (card instanceof HTMLElement && modal.contains(card) && document.contains(card)) {
+          updates.push({ star, placement: measureStarOverlayPosition(card, modal, visible) });
+        } else {
+          detached.push(star);
+        }
+      });
+
+      updateStarOverlayBounds(layer, modal, visible);
+      updates.forEach(({ star, placement }) => applyStarOverlayPosition(star, placement));
+      detached.forEach((star) => star.remove());
+    }
+
     function renderQuickUI(modal, force) {
       if (!modal || !document.contains(modal)) return;
 
@@ -1997,7 +2040,10 @@
 
       panel.replaceChildren();
       panel.classList.toggle('is-open', !!state.activeQuickTab);
-      if (!state.activeQuickTab) return;
+      if (!state.activeQuickTab) {
+        syncOverlayStarPositions(modal);
+        return;
+      }
 
       const items = state.activeQuickTab === 'favorites' ? state.favorites : state.recent;
       const emptyText = state.activeQuickTab === 'favorites' ? cfg.strings.emptyFav : cfg.strings.emptyRecent;
@@ -2007,6 +2053,7 @@
         empty.className = 'alp-dqm-empty';
         empty.textContent = emptyText;
         panel.appendChild(empty);
+        syncOverlayStarPositions(modal);
         return;
       }
 
@@ -2015,6 +2062,7 @@
       list.dataset.alpDqmList = state.activeQuickTab;
       items.forEach((name) => list.appendChild(state.activeQuickTab === 'favorites' ? makeFavoriteShortcut(name) : makeRecentShortcut(name)));
       panel.appendChild(list);
+      syncOverlayStarPositions(modal);
     }
 
     function replaceComponentIdentityInList(items, currentIdentity) {
@@ -2072,10 +2120,10 @@
       return visible;
     }
 
-    function updateStarOverlayBounds(layer, modal) {
+    function updateStarOverlayBounds(layer, modal, visibleRect) {
       if (!(layer instanceof HTMLElement) || !(modal instanceof HTMLElement)) return;
 
-      const visible = getPickerVisibleRect(modal);
+      const visible = visibleRect === undefined ? getPickerVisibleRect(modal) : visibleRect;
       if (!visible) {
         layer.style.setProperty('clip-path', 'inset(100% 0 0 0)');
         return;
@@ -2123,54 +2171,51 @@
       return layer;
     }
 
-    function positionStarOverlay(star, card, modal) {
-      if (!(star instanceof HTMLElement) || !(card instanceof HTMLElement) || !(modal instanceof HTMLElement)) return;
+    function measureStarOverlayPosition(card, modal, visible) {
+      if (!(card instanceof HTMLElement) || !(modal instanceof HTMLElement)) return null;
 
       if (!isQuickModulesPickerTab(modal)
         || !document.contains(card)
         || !modal.contains(card)
-        || card.getClientRects().length === 0) {
-        star.hidden = true;
-        return;
-      }
+        || card.getClientRects().length === 0) return null;
 
       const panel = card.closest('.et-vb-modal-panel');
-      if (panel instanceof HTMLElement && !panel.classList.contains('et-vb-active')) {
-        star.hidden = true;
-        return;
-      }
+      if (panel instanceof HTMLElement && !panel.classList.contains('et-vb-active')) return null;
 
       const style = getComputedStyle(card);
-      if (style.display === 'none' || style.visibility === 'hidden' || Number.parseFloat(style.opacity || '1') <= 0.01) {
-        star.hidden = true;
-        return;
-      }
+      if (style.display === 'none' || style.visibility === 'hidden' || Number.parseFloat(style.opacity || '1') <= 0.01) return null;
 
       const cardRect = card.getBoundingClientRect();
-      const visible = getPickerVisibleRect(modal);
-      if (!visible || cardRect.width < 20 || cardRect.height < 20) {
+      if (!visible || cardRect.width < 20 || cardRect.height < 20) return null;
+
+      const top = cardRect.top + 5;
+      const left = cardRect.right - 29;
+
+      // Body-level controls must never escape the visible native picker.
+      if (left + 24 <= visible.left
+        || left >= visible.right
+        || top + 24 <= visible.top
+        || top >= visible.bottom) return null;
+
+      return { top: Math.round(top), left: Math.round(left) };
+    }
+
+    function applyStarOverlayPosition(star, placement) {
+      if (!(star instanceof HTMLElement)) return;
+      if (!placement) {
         star.hidden = true;
         return;
       }
-
-      const starTop = cardRect.top + 5;
-      const starLeft = cardRect.right - 29;
-      const starRight = starLeft + 24;
-      const starBottom = starTop + 24;
-
-      // Hide rather than let a body-level overlay escape the native picker.
-      if (starRight <= visible.left
-        || starLeft >= visible.right
-        || starBottom <= visible.top
-        || starTop >= visible.bottom) {
-        star.hidden = true;
-        return;
-      }
-
-      star.hidden = false;
-      star.style.top = Math.round(starTop) + 'px';
-      star.style.left = Math.round(starLeft) + 'px';
+      star.style.top = placement.top + 'px';
+      star.style.left = placement.left + 'px';
       star.style.right = 'auto';
+      star.hidden = false;
+    }
+
+    function positionStarOverlay(star, card, modal) {
+      if (!(star instanceof HTMLElement)) return;
+      const visible = getPickerVisibleRect(modal);
+      applyStarOverlayPosition(star, measureStarOverlayPosition(card, modal, visible));
     }
 
     function getOrCreateOverlayStar(card, layer) {
@@ -2616,9 +2661,15 @@
       const modal = state.modal;
       const target = event.target instanceof Element ? event.target : null;
       if (modal && document.contains(modal) && (!target || target === document || modal.contains(target))) {
+        // A queued animation frame is too late for fast, compositor-driven
+        // scrolling: the tiles have already moved while their fixed-position
+        // stars are still at their previous coordinates. Align immediately on
+        // the native scroll event, then refresh virtualized tile identities in
+        // the normal (once-per-frame) pass.
+        if (isQuickModulesPickerTab(modal)) syncOverlayStarPositions(modal);
         refreshActiveModalCards();
       }
-    }, true);
+    }, { capture: true, passive: true });
 
     document.addEventListener('input', (event) => {
       const modal = state.modal;

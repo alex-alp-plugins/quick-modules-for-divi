@@ -2,8 +2,9 @@
 /**
  * Plugin Name: ALP Quick Modules for Divi
  * Description: Shows your favorite and recently used Divi modules and Components at the top of the module picker for quick access.
- * Version: 1.0.6
+ * Version: 1.0.12
  * Author: ALP Plugins
+ * Author URI: https://alpplugins.com
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -17,8 +18,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class ALPQMD_Quick_Modules {
-    const VERSION       = '1.0.6';
-    const ASSET_VERSION = '1.0.6.9';
+    const VERSION       = '1.0.12';
+    const ASSET_VERSION = '1.0.12';
     const META_KEY     = 'alpqmd_module_picker_prefs';
     const NONCE_ACTION = 'alpqmd_preferences';
 
@@ -339,17 +340,38 @@ final class ALPQMD_Quick_Modules {
     }
 
     public static function save_preferences() {
+        // Cookie-authenticated admin AJAX requires both CSRF and capability checks.
+        check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+
         if ( ! is_user_logged_in() || ! current_user_can( 'read' ) ) {
             wp_send_json_error( array( 'message' => __( 'Unauthorized', 'alp-quick-modules-for-divi' ) ), 403 );
         }
 
-        check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+        // The builder sends JSON arrays as form strings. Reject malformed or
+        // oversized requests instead of replacing saved preferences with [].
+        // WordPress-slashed form JSON must be unslashed and sanitized before
+        // decoding. Individual module names are sanitized again after decoding.
+        if (
+            ! isset( $_POST['favorites'], $_POST['recent'] ) ||
+            ! is_string( $_POST['favorites'] ) ||
+            ! is_string( $_POST['recent'] )
+        ) {
+            wp_send_json_error( array( 'code' => 'invalid_preferences' ), 400 );
+        }
 
-        $favorites_json = isset( $_POST['favorites'] ) ? sanitize_text_field( wp_unslash( $_POST['favorites'] ) ) : '';
-        $recent_json    = isset( $_POST['recent'] ) ? sanitize_text_field( wp_unslash( $_POST['recent'] ) ) : '';
+        $favorites_json = sanitize_text_field( wp_unslash( $_POST['favorites'] ) );
+        $recent_json    = sanitize_text_field( wp_unslash( $_POST['recent'] ) );
+
+        if ( strlen( $favorites_json ) > 32768 || strlen( $recent_json ) > 32768 ) {
+            wp_send_json_error( array( 'code' => 'invalid_preferences' ), 400 );
+        }
 
         $favorites = json_decode( $favorites_json, true );
         $recent    = json_decode( $recent_json, true );
+
+        if ( ! is_array( $favorites ) || ! is_array( $recent ) ) {
+            wp_send_json_error( array( 'code' => 'invalid_preferences' ), 400 );
+        }
 
         $favorites = self::sanitize_names( $favorites, 50 );
         $recent    = self::sanitize_names( $recent, 8 );

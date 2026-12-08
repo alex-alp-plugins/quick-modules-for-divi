@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   deploy:
@@ -30,6 +30,21 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y subversion
 
+      - name: Create immutable GitHub release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < .wporg-deploy/deploy-version.txt)"
+          test -n "$VERSION"
+          test "$VERSION" = "1.0.12"
+          if git show-ref --verify --quiet "refs/tags/v$VERSION"; then
+            TAG_COMMIT="$(git rev-list -n 1 "refs/tags/v$VERSION")"
+            test "$TAG_COMMIT" = "$GITHUB_SHA" || { echo "::error::Tag v$VERSION points to a different commit"; exit 1; }
+          else
+            git tag "v$VERSION" "$GITHUB_SHA"
+            git push origin "refs/tags/v$VERSION"
+          fi
+
       - name: Prepare exact tagged plugin source
         shell: bash
         run: |
@@ -48,6 +63,9 @@ jobs:
           rm -rf /tmp/alp-wporg-source/.wporg-deploy
           rm -f /tmp/alp-wporg-source/README.md
 
+          # Keep locale files in GitHub for translators, but ship lean WordPress.org packages.
+          find /tmp/alp-wporg-source/languages -type f \( -name '*.po' -o -name '*.mo' -o -name '*.l10n.php' \) -delete
+
           cp "$GITHUB_WORKSPACE/readme.txt" /tmp/alp-wporg-source/readme.txt
 
           grep -Eq '^Stable tag:[[:space:]]+'"$VERSION"'[[:space:]]*$' /tmp/alp-wporg-source/readme.txt
@@ -56,6 +74,23 @@ jobs:
           php -l /tmp/alp-wporg-source/uninstall.php
 
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Publish versioned ZIP and release notes to GitHub
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PLUGIN_DIR="$RUNNER_TEMP/alp-quick-modules-for-divi"
+          ASSET="$RUNNER_TEMP/alp-quick-modules-for-divi-$VERSION.zip"
+          rm -rf "$PLUGIN_DIR"
+          cp -a /tmp/alp-wporg-source "$PLUGIN_DIR"
+          ( cd "$RUNNER_TEMP" && zip -q -r "$ASSET" alp-quick-modules-for-divi )
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" "$ASSET" --verify-tag --title "ALP Quick Modules for Divi v$VERSION" --notes "WordPress 7.2 RC and Divi 5.19.1/5.20.1 compatibility. Favorite-star scroll fixes and sanitized AJAX preference inputs. If this free plugin helps, please leave an honest review: https://wordpress.org/support/plugin/alp-quick-modules-for-divi/reviews/#new-post"
+          else
+            echo "Release v$VERSION already exists. Refusing to overwrite existing assets."
+          fi
 
       - name: Check out WordPress.org SVN
         shell: bash

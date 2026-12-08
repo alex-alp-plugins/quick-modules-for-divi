@@ -2,9 +2,9 @@
 Contributors: alex.alp
 Tags: divi, divi 5, divi modules, divi components, favorite modules
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.6
+Stable tag: 1.0.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,10 @@ There is no premium tier, no license key, no feature paywall, no usage limit, an
 * No external API requests or services.
 * No plugin assets loaded on the public frontend.
 
+= WordPress 7.2 and Divi 5 Compatibility =
+
+Version 1.0.12 has been evaluated with WordPress 7.2 release candidates and tested by the plugin maintainer using Divi 5.19.1 and Divi 5.20.1. The WordPress 7.2 final release was not yet available at the time of this version's preparation; retesting on the final release is recommended.
+
 = ⚡ Built for Divi 5 =
 
 ALP Quick Modules for Divi integrates directly with the Divi 5 module picker while preserving the native builder workflow.
@@ -69,7 +73,7 @@ Favorite them once, reorder them however you like, and access them directly when
 
 = 💙 Enjoying Quick Modules? =
 
-If ALP Quick Modules for Divi saves you time or improves your workflow, it would mean a lot if you [left a rating or review on WordPress.org](https://wordpress.org/support/plugin/alp-quick-modules-for-divi/reviews/#new-post). Your feedback helps support the plugin and makes it easier for other Divi users to discover it.
+If ALP Quick Modules for Divi saves you time or improves your workflow, please consider [leaving an honest rating or review on WordPress.org](https://wordpress.org/support/plugin/alp-quick-modules-for-divi/reviews/#new-post). Your feedback helps other Divi users discover the plugin and supports its continued development. Reviews are completely optional.
 
 ALP Quick Modules for Divi is independently developed by ALP Plugins and is not affiliated with, endorsed by, or sponsored by Elegant Themes. Divi is a trademark of Elegant Themes, Inc.
 
@@ -133,6 +137,38 @@ Deactivating the plugin keeps your preferences so they are available if you reac
 6. Favorite removal hover state: the star turns red to clearly indicate that clicking it will remove the module from Favorites.
 
 == Changelog ==
+
+= 1.0.12 =
+* Tested the plugin against WordPress 7.2 release candidates and verified functionality with Divi 5.19.1 and Divi 5.20.1; final WordPress 7.2 runtime testing remains recommended.
+* Added a voluntary WordPress.org review invitation to the plugin description.
+* Sanitize favorites and recent JSON inputs before decoding while retaining per-name validation.
+* Prepare a lean WordPress.org distribution without bundled locale-specific translation catalogs; translation source files are retained separately for language maintenance.
+* Preserve the Divi 5.19.1/5.20.1 tested favorite-star scroll alignment and all existing user preferences.
+
+= 1.0.11 =
+* Keep module-card favorite stars aligned during rapid scrolling by immediately syncing native scroll events and batching geometry reads before overlay writes.
+
+= 1.0.10 =
+* Fix favorite-star overlays shifting into the search field when adding/removing a favorite changes the Favorites panel height. Recalculate positions after rendering the changed panel.
+* Display favorite confirmation messages without changing the module picker's layout or moving the native module cards.
+
+= 1.0.9 =
+* Reviews integration against the Divi 5.20.0 module picker, tab state, Component identifiers, and Visual Builder asset registration.
+* Preserves Divi-controlled inline modal width and max-width while removing only Quick Modules-owned width overrides during cleanup.
+* Keeps existing Favorites, Recent, Component IDs, user metadata, and translations unchanged. No data migration.
+* WordPress 7.2 and Divi 5.20.0 compatibility still require live Visual Builder and Theme Builder testing before updating "Tested up to".
+
+= 1.0.8 =
+* Adds a Divi 5.19.1 compatibility fallback for reading the active module-picker tab from Divi's own data registry, while retaining the prior WordPress data-registry fallback.
+* Prevents stale data-registry values from overriding a valid tab selection when switching between New Module, New Row, and Add From Library.
+* Preserves Favorites, Recent, Component identities, plugin UI, and settings format. No data migration.
+* Compatibility with WordPress 7.2 requires a real Visual Builder and Theme Builder regression test before updating Tested up to.
+
+= 1.0.7 =
+* Prepares for WordPress 7.2 by reviewing core integration points; actual WordPress 7.2 + Divi 5 builder testing remains required before updating "Tested up to".
+* Prevents invalid or oversized AJAX preference requests from clearing existing Favorites and Recent entries.
+* Parses preference JSON before sanitizing individual module names to preserve valid serialized names.
+* Adds the ALP Plugins author URL to the plugin header.
 
 = 1.0.6 =
 * Keeps Divi 5.15.1's native fluid Add From Library width untouched by using a removable New Module-only width class instead of overwriting Divi's inline width.

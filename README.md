@@ -6,19 +6,16 @@ ALP Quick Modules for Divi is a lightweight, completely free productivity plugin
 
 [![Latest Version](https://img.shields.io/github/v/tag/alex-alp-plugins/quick-modules-for-divi?sort=semver&label=Version)](https://github.com/alex-alp-plugins/quick-modules-for-divi/releases/latest)
 
-## What's new in 1.0.6
+## What's new in 1.0.12
 
-- Adds Favorites and Recent support for **Divi Components** introduced in Divi 5.15.
-- Tracks Components by stable Divi component ID so duplicate names remain distinct and renamed Components can still be resolved.
-- Supports Divi's lazy-loaded Component list when opening a saved Component from Favorites or Recent.
-- Fixes Favorite-star rendering for visible Component tiles.
-- Preserves Divi 5.15.1's native **Add From Library** width instead of forcing Quick Modules sizing onto that tab.
-- Prevents Favorite-star overlays from escaping over the builder toolbar, page canvas, or modal tabs while scrolling.
-- Keeps Quick Modules sizing, overlays, and dragging isolated from **Add From Library** and **New Row**.
-- Preserves existing Favorites and Recent preferences without resetting user data.
-- Includes the privacy, internationalization, accessibility, and WordPress.org review fixes from earlier releases.
+- **WordPress 7.2 compatibility:** checked against release candidates; the maintainer tested functionality with Divi 5.19.1 and 5.20.1. Recheck against the final WordPress 7.2 release when available.
+- Keeps favorite-star icons aligned with module tiles, including fast scrolling and confirmation messages.
+- Preserves Divi's native modal width, New Row and Add From Library workflows.
+- Validates and sanitizes Favorites/Recent AJAX JSON inputs without erasing valid saved preferences.
+- Retains per-user preferences and Components' stable identities with no data migration.
+- Ships a lean WordPress.org package. Locale-specific translation catalogs are maintained in source but excluded from directory deployment to avoid redundant bundled translations.
 
-The public plugin version is **1.0.6**. The tested release build uses asset revision **1.0.6.9** for cache invalidation.
+Current plugin version: **1.0.12**.
 
 ## Features
 
@@ -38,7 +35,7 @@ The public plugin version is **1.0.6**. The tested release build uses asset revi
 
 ## Requirements
 
-- WordPress 6.5 or newer
+- WordPress 6.5 or newer (tested up to 7.2 RC)
 - PHP 7.4 or newer
 - Divi 5
 - Divi 5.15+ for Divi Components support
@@ -60,6 +57,30 @@ The plugin works locally inside WordPress. Favorite and recent item data is stor
 Stored preferences can be erased through WordPress privacy tools and are removed when the plugin is deleted. Deactivation preserves preferences.
 
 ## Version history
+
+### 1.0.12
+
+WordPress 7.2 RC / Divi 5.19.1 & 5.20.1 compatibility, fixed star alignment on scroll, sanitized AJAX preferences, and translation-package cleanup.
+
+### 1.0.11
+
+Corrected favorite-star alignment during fast scrolling.
+
+### 1.0.10
+
+Fixed confirmation-message layout shifts and overlay positioning.
+
+### 1.0.9
+
+Divi 5.20 modal cleanup compatibility improvement.
+
+### 1.0.8
+
+Divi 5.19.1 active-picker-tab state compatibility fallback.
+
+### 1.0.7
+
+WordPress 7.2 preparation and input validation hardening.
 
 ### 1.0.6
 
@@ -88,6 +109,10 @@ Added internationalization and responsive improvements.
 ### 1.0.0
 
 Initial public release.
+
+## Reviews
+
+If Quick Modules makes your Divi workflow easier, please consider leaving an [honest, optional review on WordPress.org](https://wordpress.org/support/plugin/alp-quick-modules-for-divi/reviews/#new-post). Your feedback helps other Divi users discover the plugin. Thank you!
 
 ## License
 
